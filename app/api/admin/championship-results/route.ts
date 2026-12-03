@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { requireAdmin } from '@/lib/auth'
 
 /**
@@ -61,19 +62,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'One or more rider IDs are invalid' }, { status: 400 })
     }
 
+    // Admin auth already verified above: use the service client so RLS
+    // can't silently turn the delete into a no-op (which would then make the
+    // insert fail on the UNIQUE(season_year, position) constraint)
+    const serviceClient = createServiceClient()
+
     // Delete existing championship results for this season (allows correction)
-    const { error: deleteError } = await supabase
+    const { error: deleteError, count: deletedCount } = await serviceClient
       .from('championship_results')
-      .delete()
+      .delete({ count: 'exact' })
       .eq('season_year', seasonYear)
 
     if (deleteError) {
       console.error('Error deleting existing championship results:', deleteError)
       return NextResponse.json(
-        { error: 'Failed to delete existing championship results' },
+        {
+          error: `Failed to delete existing championship results: ${deleteError.message}`,
+        },
         { status: 500 }
       )
     }
+
+    console.log(
+      `Deleted ${deletedCount ?? 0} existing championship result(s) for season ${seasonYear}`
+    )
 
     // Insert new championship results
     const championshipData = [
@@ -94,14 +106,17 @@ export async function POST(request: NextRequest) {
       },
     ]
 
-    const { error: insertError } = await supabase
+    const { error: insertError } = await serviceClient
       .from('championship_results')
       .insert(championshipData)
 
     if (insertError) {
       console.error('Error inserting championship results:', insertError)
       return NextResponse.json(
-        { error: 'Failed to save championship results' },
+        {
+          error: `Failed to save championship results: ${insertError.message}`,
+          deletedCount: deletedCount ?? 0,
+        },
         { status: 500 }
       )
     }
@@ -114,6 +129,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Championship results saved successfully',
+      deletedCount: deletedCount ?? 0,
       results: {
         first: `${firstPlace?.name} (#${firstPlace?.number})`,
         second: `${secondPlace?.name} (#${secondPlace?.number})`,
