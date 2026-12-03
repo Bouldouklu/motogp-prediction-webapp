@@ -176,26 +176,28 @@ function YourSeason({ me, total }: { me: PlayerSeason; total: number }) {
 /* ------------------------------------------------------------------ */
 
 function ChampionshipVerdict({ recap, me }: { recap: SeasonRecap; me: PlayerSeason | undefined }) {
+  const cols = me ? 'grid-cols-[auto,1fr,1fr,auto]' : 'grid-cols-[auto,1fr]'
+  const nailedIt = recap.standings.filter(p => p.championshipPoints === 350).length
   return (
     <div className="bg-track-gray rounded-2xl border border-gray-800 overflow-hidden">
-      <div className="grid grid-cols-[auto,1fr,1fr,auto] text-[10px] uppercase tracking-widest text-gray-500 font-bold bg-black/40 border-b border-gray-800">
+      <div className={`grid ${cols} text-[10px] uppercase tracking-widest text-gray-500 font-bold bg-black/40 border-b border-gray-800`}>
         <div className="px-3 py-2">Pos</div>
-        <div className="px-3 py-2">MotoGP 2026</div>
-        <div className="px-3 py-2">{me ? 'Your pick' : ''}</div>
-        <div className="px-3 py-2 text-right">Pts</div>
+        <div className="px-3 py-2">MotoGP {recap.seasonYear}</div>
+        {me && <div className="px-3 py-2">Your pick</div>}
+        {me && <div className="px-3 py-2 text-right">Pts</div>}
       </div>
       {[0, 1, 2].map(i => {
         const actual = recap.championshipResults.find(r => r.position === i + 1)
         const pick = me?.championshipPicks[i]
         const exact = pick?.actualPosition === i + 1
         return (
-          <div key={i} className="grid grid-cols-[auto,1fr,1fr,auto] items-center border-b border-gray-800/60 last:border-0 animate-fade-up" style={{ animationDelay: `${i * 0.12}s` }}>
+          <div key={i} className={`grid ${cols} items-center border-b border-gray-800/60 last:border-0 animate-fade-up`} style={{ animationDelay: `${i * 0.12}s` }}>
             <div className="px-3 py-3 text-xl">{MEDALS[i]}</div>
             <div className="px-3 py-3 min-w-0">
               <div className="font-display font-black italic uppercase text-white truncate">{actual?.name ?? '—'}</div>
               <div className="text-[10px] text-gray-500 font-mono">#{actual?.number}</div>
             </div>
-            <div className="px-3 py-3 min-w-0">
+            {me && <div className="px-3 py-3 min-w-0">
               {pick?.rider ? (
                 <>
                   <div className={`font-display font-black italic uppercase truncate ${exact ? 'text-green-400' : pick.actualPosition ? 'text-amber-400' : 'text-gray-500 line-through decoration-red-500/60'}`}>
@@ -208,13 +210,20 @@ function ChampionshipVerdict({ recap, me }: { recap: SeasonRecap; me: PlayerSeas
               ) : (
                 <span className="text-gray-700">—</span>
               )}
-            </div>
-            <div className={`px-3 py-3 text-right font-display font-black italic text-xl ${pick?.points ? 'text-amber-300' : 'text-gray-700'}`}>
-              {me ? `+${pick?.points ?? 0}` : ''}
-            </div>
+            </div>}
+            {me && <div className={`px-3 py-3 text-right font-display font-black italic text-xl ${pick?.points ? 'text-amber-300' : 'text-gray-700'}`}>
+              +{pick?.points ?? 0}
+            </div>}
           </div>
         )
       })}
+      {!me && (
+        <div className="px-4 py-3 bg-amber-400/5 border-t border-amber-400/20 text-xs text-gray-400">
+          {nailedIt > 0
+            ? <><span className="text-amber-300 font-bold">{nailedIt} player{nailedIt > 1 ? 's' : ''}</span> called the exact podium back in March (+350 pts).</>
+            : <>Nobody called the exact podium this year.</>}
+        </div>
+      )}
       {me && (
         <div className="flex justify-between items-center px-4 py-3 bg-amber-400/5 border-t border-amber-400/20">
           <span className="text-xs uppercase tracking-widest text-gray-400 font-bold">Championship bonus</span>
@@ -312,10 +321,26 @@ function Awards({ recap, currentPlayerId }: { recap: SeasonRecap; currentPlayerI
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
 
-export default function SeasonFinale({ recap, currentPlayerId }: { recap: SeasonRecap; currentPlayerId: string }) {
+/**
+ * - variant "public" (home page, no login needed): champion, podium, standings,
+ *   real MotoGP top 3, awards.
+ * - variant "personal" (dashboard): the same, plus the player's own season,
+ *   their championship pick and "you" highlights.
+ */
+export default function SeasonFinale({
+  recap,
+  currentPlayerId,
+  variant = 'personal',
+}: {
+  recap: SeasonRecap
+  currentPlayerId: string | null
+  variant?: 'public' | 'personal'
+}) {
   const { standings } = recap
   const champion = standings[0]
-  const me = standings.find(p => p.id === currentPlayerId)
+  const meId = currentPlayerId ?? ''
+  const meAny = standings.find(p => p.id === meId)
+  const me = variant === 'personal' ? meAny : undefined
   if (!champion) return null
 
   const margin = standings[1] ? champion.totalPoints - standings[1].totalPoints : 0
@@ -345,7 +370,7 @@ export default function SeasonFinale({ recap, currentPlayerId }: { recap: Season
           </p>
 
           <div className="mt-8 md:mt-10">
-            <Podium top3={standings.slice(0, 3)} currentPlayerId={currentPlayerId} />
+            <Podium top3={standings.slice(0, 3)} currentPlayerId={meId} />
           </div>
         </div>
         <div className="chequered h-3 opacity-60" />
@@ -361,7 +386,7 @@ export default function SeasonFinale({ recap, currentPlayerId }: { recap: Season
       <div className="grid lg:grid-cols-5 gap-8">
         <div className="lg:col-span-3">
           <SectionTitle>Final Standings</SectionTitle>
-          <FinalStandings standings={standings} currentPlayerId={currentPlayerId} />
+          <FinalStandings standings={standings} currentPlayerId={meId} />
           <p className="text-[11px] text-gray-600 mt-2">
             Total = race weekends (net of penalties) + championship prediction bonus. Ties broken by exact picks.
           </p>
@@ -375,16 +400,26 @@ export default function SeasonFinale({ recap, currentPlayerId }: { recap: Season
       {recap.awards.length > 0 && (
         <div>
           <SectionTitle bar="bg-violet-500">Season Awards</SectionTitle>
-          <Awards recap={recap} currentPlayerId={currentPlayerId} />
+          <Awards recap={recap} currentPlayerId={meId} />
         </div>
       )}
 
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+        {variant === 'public' && (
+          <Link
+            href={meAny ? '/dashboard' : '/login'}
+            className="px-6 py-3 bg-motogp-red hover:bg-white hover:text-black text-white font-black italic uppercase tracking-wider transform -skew-x-12 transition-all shadow-[0_0_20px_rgba(204,0,0,0.4)]"
+          >
+            <span className="inline-block skew-x-12">{meAny ? 'Your season on the dashboard →' : 'Log in to see your season →'}</span>
+          </Link>
+        )}
         <Link
           href="/leaderboard"
-          className="px-6 py-3 bg-motogp-red hover:bg-white hover:text-black text-white font-black italic uppercase tracking-wider transform -skew-x-12 transition-all"
+          className={variant === 'public'
+            ? 'px-5 py-3 border border-gray-700 hover:border-white text-sm font-bold uppercase tracking-wider rounded-lg transition-colors'
+            : 'px-6 py-3 bg-motogp-red hover:bg-white hover:text-black text-white font-black italic uppercase tracking-wider transform -skew-x-12 transition-all'}
         >
-          <span className="inline-block skew-x-12">Full season stats →</span>
+          {variant === 'public' ? 'Full season stats →' : <span className="inline-block skew-x-12">Full season stats →</span>}
         </Link>
         <ConfettiButton className="px-5 py-3 border border-gray-700 hover:border-amber-400 hover:text-amber-300 text-sm font-bold uppercase tracking-wider rounded-lg transition-colors">
           🎉 Pop the champagne again

@@ -1,12 +1,15 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { getSeasonRecap } from '@/lib/season'
+import { getCurrentUser } from '@/lib/auth'
+import SeasonFinale from '@/components/season/SeasonFinale'
 
 export default async function Home() {
   const supabase = await createClient()
 
   // Standings: race weekends + championship bonus (same source as /leaderboard and the dashboard)
-  const { standings } = await getSeasonRecap(supabase)
+  const [seasonRecap, user] = await Promise.all([getSeasonRecap(supabase), getCurrentUser()])
+  const { standings } = seasonRecap
   const leaderboard = standings.map(p => ({
     player_id: p.id,
     name: p.name,
@@ -83,14 +86,19 @@ export default async function Home() {
             </p>
           </div>
           <Link
-            href="/login"
+            href={user ? '/dashboard' : '/login'}
             className="mt-8 md:mt-0 group relative inline-flex items-center justify-center px-8 py-3 font-display font-black italic text-xl uppercase tracking-wider text-white transition-all duration-200 bg-motogp-red hover:bg-white hover:text-black -skew-x-12 shadow-[0_0_20px_rgba(239,68,68,0.5)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)]"
           >
-            <span className="transform skew-x-12">Login / Play</span>
+            <span className="transform skew-x-12">{user ? 'My Dashboard' : 'Login / Play'}</span>
           </Link>
         </div>
       </div>
 
+      {seasonRecap.isSeasonOver ? (
+        <div className="max-w-6xl mx-auto">
+          <SeasonFinale recap={seasonRecap} currentPlayerId={user?.id ?? null} variant="public" />
+        </div>
+      ) : (
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         {/* Main Content Column */}
@@ -250,6 +258,7 @@ export default async function Home() {
         </div>
 
       </div>
+      )}
     </div>
   );
 }
