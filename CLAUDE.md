@@ -100,7 +100,7 @@ The `leaderboard` view (in schema.sql) uses `security_invoker = true` and exclud
 3. **No duplicate riders within a category**: Cannot pick the same rider for sprint 1st and sprint 2nd. Same rider CAN appear in both sprint and race predictions.
 4. **Glorious 7 scoring**: Uses relative ranking within the 7 admin-selected riders, not their actual race position.
 5. **Tie-breaking**: Same total points → more exact predictions wins.
-6. **Championship**: Predictions locked before race 1, scored at season end. Points: 1st=250, 2nd=100, 3rd=100.
+6. **Championship**: Predictions locked before race 1, scored at season end (`calculateChampionshipPoints`, "Option 1"): exact 130 / 120 / 100, off by one 104 / 96 / 80, off by two 78 / 72 / 60 (350 max). Final standings = race points + championship points, computed in `lib/season.ts` (the SQL `leaderboard` view is stale and no longer read by the app).
 
 ## Environment Variables
 

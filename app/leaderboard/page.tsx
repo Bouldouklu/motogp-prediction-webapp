@@ -4,6 +4,7 @@ import LeaderboardTrendChart from '@/components/LeaderboardTrendChart'
 import BetsTable from '@/components/BetsTable'
 import PointsMatrixTable from '@/components/PointsMatrixTable'
 import { getCurrentUser } from '@/lib/auth'
+import { getSeasonRecap } from '@/lib/season'
 
 const PLAYER_COLORS = [
   "#EF4444", // Red
@@ -124,19 +125,18 @@ export default async function LeaderboardPage() {
     resultsMap[race.id].glorious = g7ResultsMap[race.id] ?? [null, null, null]
   }
 
-  // 1. Calculate Leaderboard Stats
-  const playerStats = safePlayers.map(player => {
-    const playerScores = safeScores.filter(s => s.player_id === player.id)
-    const totalPoints = playerScores.reduce((sum, s) => sum + (s.total_points || 0), 0)
-    const totalPenalties = playerScores.reduce((sum, s) => sum + (s.penalty_points || 0), 0)
-
-    return {
-      id: player.id,
-      name: player.name,
-      totalPoints,
-      totalPenalties
-    }
-  }).sort((a, b) => b.totalPoints - a.totalPoints)
+  // 1. Leaderboard stats — race weekends (net of penalties) + championship bonus,
+  // ties broken by exact picks. Single source of truth: lib/season.ts
+  const seasonRecap = await getSeasonRecap(supabase)
+  const showChampionship = seasonRecap.hasChampionshipResults
+  const playerStats = seasonRecap.standings.map(p => ({
+    id: p.id,
+    name: p.name,
+    racePoints: p.racePoints,
+    championshipPoints: p.championshipPoints,
+    totalPoints: p.totalPoints,
+    totalPenalties: p.penaltyPoints,
+  }))
 
   // Calculate differences
   const playerStatsWithDiffs = playerStats.map((stat, index) => {
@@ -173,6 +173,12 @@ export default async function LeaderboardPage() {
     return point
   })
 
+  if (showChampionship && trendData.length > 0) {
+    const finalPoint: any = { race: '🏆 Final' }
+    playerStats.forEach(p => { finalPoint[p.name] = p.totalPoints })
+    trendData.push(finalPoint)
+  }
+
   // 3. Prepare Chart Players Config
   const chartPlayers = safePlayers.map((p, index) => ({
     id: p.id,
@@ -192,10 +198,12 @@ export default async function LeaderboardPage() {
               ← Back to Pit Lane
             </Link>
             <h1 className="text-5xl md:text-7xl font-display font-black italic tracking-tighter uppercase transform -skew-x-12 leading-none">
-              Championship <span className="text-motogp-red">Standings</span>
+              {seasonRecap.isSeasonOver ? 'Final' : 'Championship'} <span className="text-motogp-red">Standings</span>
             </h1>
             <p className="text-xl text-gray-400 mt-2 font-display font-bold tracking-widest uppercase pl-2">
-              The Race for the Title
+              {seasonRecap.isSeasonOver
+                ? <>Season {seasonRecap.seasonYear} · <span className="text-gold-shine animate-shine">{playerStats[0]?.name}</span> takes the title 🏆</>
+                : 'The Race for the Title'}
             </p>
           </div>
         </div>
@@ -214,8 +222,9 @@ export default async function LeaderboardPage() {
                   <div className="col-span-1 text-center">Pos</div>
                   <div className="col-span-3">Rider</div>
                   <div className="col-span-2 text-center">Diff Ldr</div>
-                  <div className="col-span-2 text-center">Diff Prv</div>
+                  <div className={`${showChampionship ? 'col-span-1' : 'col-span-2'} text-center`}>Diff Prv</div>
                   <div className="col-span-1 text-center text-red-500">Pen</div>
+                  {showChampionship && <div className="col-span-1 text-center text-amber-300" title="Championship prediction bonus">🏆</div>}
                   <div className="col-span-3 text-right pr-2">Pts</div>
                 </div>
 
@@ -236,12 +245,12 @@ export default async function LeaderboardPage() {
                       </div>
                       <div className="col-span-3 min-w-0">
                         <div className={`font-bold uppercase text-sm truncate ${entry.id === currentPlayerId ? 'text-blue-400' : ''}`}>{entry.name}</div>
-                        {index === 0 && <div className="text-[10px] text-yellow-500 font-bold uppercase tracking-wider">Leader</div>}
+                        {index === 0 && <div className="text-[10px] text-yellow-500 font-bold uppercase tracking-wider">{seasonRecap.isSeasonOver ? `${seasonRecap.seasonYear} Champion 🏆` : 'Leader'}</div>}
                       </div>
                       <div className="col-span-2 text-center">
                         <div className="font-mono text-[11px] text-gray-400">{index === 0 ? '—' : `-${entry.diffToLeader}`}</div>
                       </div>
-                      <div className="col-span-2 text-center">
+                      <div className={`${showChampionship ? 'col-span-1' : 'col-span-2'} text-center`}>
                         <div className="font-mono text-[11px] text-gray-500">{index === 0 ? '—' : `-${entry.diffToPrev}`}</div>
                       </div>
                       <div className="col-span-1 text-center">
@@ -249,6 +258,13 @@ export default async function LeaderboardPage() {
                           {entry.totalPenalties > 0 ? `-${entry.totalPenalties}` : '—'}
                         </div>
                       </div>
+                      {showChampionship && (
+                        <div className="col-span-1 text-center">
+                          <div className={`font-mono text-[11px] ${entry.championshipPoints ? 'text-amber-300 font-bold' : 'text-gray-700'}`}>
+                            {entry.championshipPoints ? `+${entry.championshipPoints}` : '—'}
+                          </div>
+                        </div>
+                      )}
                       <div className="col-span-3 text-right pr-2">
                         <div className="font-display font-black italic text-xl text-motogp-red">{entry.totalPoints}</div>
                       </div>
@@ -284,6 +300,7 @@ export default async function LeaderboardPage() {
                 races={completedRaces}
                 scores={safeScores}
                 currentPlayerId={currentPlayerId}
+                showChampionship={showChampionship}
               />
             </div>
 

@@ -1,14 +1,19 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import { getSeasonRecap } from '@/lib/season'
 
 export default async function Home() {
   const supabase = await createClient()
 
-  // Fetch leaderboard data from view
-  const { data: leaderboard } = await supabase
-    .from('leaderboard')
-    .select('*')
-    .order('total_points', { ascending: false })
+  // Standings: race weekends + championship bonus (same source as /leaderboard and the dashboard)
+  const { standings } = await getSeasonRecap(supabase)
+  const leaderboard = standings.map(p => ({
+    player_id: p.id,
+    name: p.name,
+    race_points: p.racePoints,
+    championship_points: p.championshipPoints,
+    total_points: p.totalPoints,
+  }))
 
   // Fetch the last completed race
   const { data: lastCompletedRaces } = await supabase

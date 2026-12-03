@@ -88,11 +88,11 @@ export default async function ChampionshipPage(props: Props) {
               <ul className="space-y-4">
                 <li className="flex items-center justify-between pb-2 border-b border-gray-800">
                   <span className="text-gray-400 font-bold uppercase text-xs">Winner</span>
-                  <span className="font-display font-black italic text-xl text-yellow-500">250 PTS</span>
+                  <span className="font-display font-black italic text-xl text-yellow-500">130 PTS</span>
                 </li>
                 <li className="flex items-center justify-between pb-2 border-b border-gray-800">
                   <span className="text-gray-400 font-bold uppercase text-xs">Runner Up</span>
-                  <span className="font-display font-black italic text-xl text-gray-300">100 PTS</span>
+                  <span className="font-display font-black italic text-xl text-gray-300">120 PTS</span>
                 </li>
                 <li className="flex items-center justify-between">
                   <span className="text-gray-400 font-bold uppercase text-xs">Third</span>
@@ -100,7 +100,8 @@ export default async function ChampionshipPage(props: Props) {
                 </li>
               </ul>
               <p className="text-xs text-gray-500 mt-4 italic">
-                Points are awarded at the end of the season if your prediction exactly matches the final standings.
+                Points for an exact match (350 max). A rider who makes the podium in a different spot still scores: 80% if off by one, 60% if off by two.{' '}
+                <Link href="/scoring" className="underline hover:text-white">Full scoring rules</Link>
               </p>
             </div>
           </div>

@@ -13,7 +13,7 @@ import {
   YOU_ROW,
 } from '@/lib/colors'
 
-interface PlayerStat { id: string; name: string; totalPoints: number }
+interface PlayerStat { id: string; name: string; totalPoints: number; championshipPoints?: number }
 interface RaceRow { id: string; circuit: string; country: string; round_number: number; name: string }
 interface ScoreRow {
   player_id: string; race_id: string; total_points: number
@@ -27,9 +27,11 @@ interface PointsMatrixTableProps {
   races: RaceRow[]
   scores: ScoreRow[]
   currentPlayerId: string | null
+  /** Show the end-of-season championship bonus column */
+  showChampionship?: boolean
 }
 
-export default function PointsMatrixTable({ playerStats, races, scores, currentPlayerId }: PointsMatrixTableProps) {
+export default function PointsMatrixTable({ playerStats, races, scores, currentPlayerId, showChampionship = false }: PointsMatrixTableProps) {
   const [modal, setModal] = useState<{ raceId: string; playerId: string; raceName: string; playerName: string } | null>(null)
   const [breakdown, setBreakdown] = useState<ScoreBreakdown | null>(null)
   const [loadingCell, setLoadingCell] = useState<string | null>(null)
@@ -84,6 +86,14 @@ export default function PointsMatrixTable({ playerStats, races, scores, currentP
                   </div>
                 </th>
               ))}
+              {showChampionship && (
+                <th className="px-4 py-4 whitespace-nowrap text-center text-amber-300">
+                  <div className="flex flex-col">
+                    <span>🏆 Champ</span>
+                    <span className="text-[10px] text-gray-600">Bonus</span>
+                  </div>
+                </th>
+              )}
               <th className="px-6 py-4 text-right font-bold text-white sticky right-0 bg-[#1a1a1a] z-10 border-l border-gray-800">Total</th>
             </tr>
           </thead>
@@ -129,6 +139,11 @@ export default function PointsMatrixTable({ playerStats, races, scores, currentP
                     </td>
                   )
                 })}
+                {showChampionship && (
+                  <td className={`px-4 py-3 font-mono text-center text-base font-bold ${player.championshipPoints ? 'text-amber-300' : 'text-gray-700'}`}>
+                    {player.championshipPoints ? `+${player.championshipPoints}` : '—'}
+                  </td>
+                )}
                 <td className="px-6 py-4 font-black italic text-right text-motogp-red sticky right-0 bg-track-gray border-l border-gray-800">
                   {player.totalPoints}
                 </td>

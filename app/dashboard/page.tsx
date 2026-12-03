@@ -6,6 +6,8 @@ import LogoutButton from '@/components/LogoutButton'
 import CollapsibleSection from '@/components/CollapsibleSection'
 import CollapsibleRaceCard from '@/components/CollapsibleRaceCard'
 import { calculatePositionPoints } from '@/lib/scoring'
+import SeasonFinale from '@/components/season/SeasonFinale'
+import { getSeasonRecap } from '@/lib/season'
 import { PODIUM_TEXT, scoreIntensity, MAX_SLOT_SCORE, PENALTY_TEXT, EXACT_TEXT } from '@/lib/colors'
 
 export default async function DashboardPage() {
@@ -178,6 +180,10 @@ export default async function DashboardPage() {
     redirect('/championship?welcome=true')
   }
 
+  // End of season: final classification, stats & awards take over the top of the dashboard
+  const seasonRecap = await getSeasonRecap(supabase)
+  const seasonOver = seasonRecap.isSeasonOver
+
   const FP1_DURATION_MS = 45 * 60 * 1000
   const fp1Start = upcomingRaces?.[0]?.fp1_datetime ? new Date(upcomingRaces[0].fp1_datetime) : null
   const fp1End = fp1Start ? new Date(fp1Start.getTime() + FP1_DURATION_MS) : null
@@ -213,8 +219,10 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* Championship Prediction Display - After deadline or submitted */}
-        {championshipPrediction && (
+        {seasonOver && <SeasonFinale recap={seasonRecap} currentPlayerId={user.id} />}
+
+        {/* Championship Prediction Display - After deadline or submitted (folded into the finale once the season is over) */}
+        {championshipPrediction && !seasonOver && (
           <div className={championshipDeadlinePassed ? 'mb-6' : 'mb-12'}>
             <h2 className="text-2xl font-display font-bold italic uppercase mb-4 flex items-center gap-2">
               <span className="w-1 h-6 bg-motogp-red skew-x-12 inline-block"></span>
@@ -424,7 +432,7 @@ export default async function DashboardPage() {
 
         {/* Previous Races Section */}
         <CollapsibleSection
-          title="Previous Races"
+          title={seasonOver ? 'Your Weekends, Round by Round' : 'Previous Races'}
           count={previousRaces?.length ?? 0}
         >
           {previousRaces && previousRaces.length > 0 ? (
@@ -709,6 +717,15 @@ export default async function DashboardPage() {
           )}
         </CollapsibleSection>
 
+        {seasonOver ? (
+          <div className="p-6 rounded-xl border border-gray-800 bg-track-gray flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <div>
+              <div className="font-display font-black italic uppercase text-xl text-white">Lights out for {seasonRecap.seasonYear + 1} soon 🏍️</div>
+              <div className="text-sm text-gray-500">Season {seasonRecap.seasonYear} is in the books. Predictions reopen when the new calendar drops.</div>
+            </div>
+            <div className="chequered w-16 h-8 opacity-70 rounded-sm shrink-0" aria-hidden="true" />
+          </div>
+        ) : (
         <div>
           <h2 className="text-3xl font-display font-black italic uppercase mb-6 flex items-center gap-2">
             <span className="w-1 h-8 bg-motogp-red skew-x-12 inline-block"></span>
@@ -762,6 +779,7 @@ export default async function DashboardPage() {
             </p>
           )}
         </div>
+        )}
       </div>
     </main>
   )
