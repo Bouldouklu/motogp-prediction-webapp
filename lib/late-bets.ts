@@ -54,3 +54,8 @@ export function raceIdsToRecalculate(
     .sort((a, b) => a.round_number - b.round_number)
     .map((r) => r.id)
 }
+
+/** True once FP1 has started — the same rule /api/predictions uses to flag a bet late. */
+export function isPastDeadline(now: Date, fp1Start: Date): boolean {
+  return now > fp1Start
+}

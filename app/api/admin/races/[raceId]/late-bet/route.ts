@@ -3,7 +3,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { requireAdmin } from '@/lib/auth'
 import { validatePredictionRiders } from '@/lib/race-riders'
 import { calculateAndSaveRaceScores } from '@/lib/score-runner'
-import { raceIdsToRecalculate, validateLateBetPicks, type LateBetPicks } from '@/lib/late-bets'
+import { isPastDeadline, raceIdsToRecalculate, validateLateBetPicks, type LateBetPicks } from '@/lib/late-bets'
 
 /**
  * POST /api/admin/races/[raceId]/late-bet
@@ -37,11 +37,18 @@ export async function POST(
 
     const { data: race } = await service
       .from('races')
-      .select('id, round_number')
+      .select('id, round_number, fp1_datetime')
       .eq('id', raceId)
       .single()
     if (!race) {
       return NextResponse.json({ error: 'Race not found' }, { status: 404 })
+    }
+
+    if (!isPastDeadline(new Date(), new Date(race.fp1_datetime))) {
+      return NextResponse.json(
+        { error: 'FP1 has not started yet — the player can still submit their own bet' },
+        { status: 400 }
+      )
     }
 
     const { data: player } = await service
@@ -105,10 +112,20 @@ export async function POST(
     }
 
     // Later offense numbers shift, so re-score this race and every later one with results.
-    const [{ data: races }, { data: resultRows }] = await Promise.all([
-      service.from('races').select('id, round_number'),
-      service.from('race_results').select('race_id'),
-    ])
+    // position = 1 gives at most one row per race and result type (avoids the row cap)
+    const [{ data: races, error: racesError }, { data: resultRows, error: resultsError }] =
+      await Promise.all([
+        service.from('races').select('id, round_number'),
+        service.from('race_results').select('race_id').eq('position', 1),
+      ])
+    if (racesError || resultsError) {
+      return NextResponse.json({
+        success: true,
+        prediction,
+        recalculated: [],
+        warning: 'Bet saved, but scores could not be recalculated — use "Recalculate all" in the admin dashboard',
+      })
+    }
     const resultRaceIds = [...new Set((resultRows || []).map((r: { race_id: string }) => r.race_id))]
     const toRecalculate = raceIdsToRecalculate(races || [], resultRaceIds, race.round_number)
 

@@ -3,7 +3,7 @@
  * Run with: npx --yes tsx scripts/test-late-bets.ts
  */
 import assert from 'node:assert/strict'
-import { validateLateBetPicks, raceIdsToRecalculate } from '../lib/late-bets'
+import { validateLateBetPicks, raceIdsToRecalculate, isPastDeadline } from '../lib/late-bets'
 
 const base = {
   sprint1stId: 'a',
@@ -45,5 +45,11 @@ const races = [
 assert.deepEqual(raceIdsToRecalculate(races, ['r1', 'r3', 'r4'], 3), ['r3', 'r4'], 'from round 3, sorted')
 assert.deepEqual(raceIdsToRecalculate(races, ['r1', 'r3', 'r4'], 5), [], 'past last round')
 assert.deepEqual(raceIdsToRecalculate(races, [], 1), [], 'no results')
+
+// isPastDeadline: a late bet only makes sense once FP1 has started
+const fp1 = new Date('2027-03-06T10:45:00Z')
+assert.equal(isPastDeadline(new Date('2027-03-04T10:00:00Z'), fp1), false, 'before FP1')
+assert.equal(isPastDeadline(new Date('2027-03-06T10:45:00Z'), fp1), false, 'exactly at FP1')
+assert.equal(isPastDeadline(new Date('2027-03-06T10:45:01Z'), fp1), true, 'after FP1')
 
 console.log('late-bets checks passed')

@@ -54,6 +54,7 @@ Wishlist for the 2027 edition. Status: **not started** — recorded for later pl
   3. Rider outside the race list or Glorious pick outside the Glorious 7: 400, nothing written; `admin` player rejected.
   4. Race with results: scores and `penalties` update for this and later rounds only; earlier rounds untouched.
   5. Only sprint or only race results exist: bet stays saved, panel shows the recalculation error.
+  6. Before FP1 of the race: the API returns 400 (the player can still submit their own bet).
 
 ## UI
 

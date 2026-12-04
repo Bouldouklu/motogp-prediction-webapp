@@ -83,6 +83,11 @@ export default function LateBetPanel({
         setMessage({ type: 'error', text: data.error || 'Failed to save late bet' })
         return
       }
+      if (data.warning) {
+        setMessage({ type: 'error', text: data.warning })
+        router.refresh()
+        return
+      }
       const recalculated = (data.recalculated || []) as { raceId: string; error?: string }[]
       const failed = recalculated.filter((r) => r.error)
       setMessage({
