@@ -25,7 +25,17 @@ Wishlist for the 2027 edition. Status: **not started** — recorded for later pl
 - Only if #2 turns out not to be feasible.
 - Clean, easy admin UI to add/remove riders per race.
 - **Status: implemented on the `2027` branch, not yet tested.** Built as the base layer for #2 (the AI can later prefill the same list). Per-race list in `race_riders`; no list = all active riders (2026 behaviour). Admin panel on `/admin/results/[raceId]`, API `/api/admin/races/[raceId]/riders` and `/api/admin/riders` (creates inactive wildcards). Drives the prediction form, results form and Glorious 7 pool; the predictions API now rejects riders outside the race.
-- **To do before it goes live:** apply `supabase/migrations/20270101_race_riders.sql` on the 2027 Supabase project, then test the panel (custom list, new wildcard, G7 guard, reset).
+- **Next steps (paused: the 2026 database must not be touched yet):**
+  1. Use the separate 2027 Supabase project (see #1 to do) and apply `supabase/migrations/20270101_race_riders.sql` there. Never on the 2026/production database.
+  2. Check that `.env.local` points to that project before running `npm run dev`.
+  3. Test the panel on `/admin/results/[raceId]`:
+     - a race with no list still shows all active riders (predict form, results form, Glorious 7);
+     - save a custom list (remove one rider, add a wildcard) and check the predict page shows exactly that list;
+     - Glorious 7 generation only picks from the list;
+     - removing a current Glorious 7 rider, or saving fewer than 7 riders, is rejected;
+     - a prediction via the API with a rider outside the list returns 400;
+     - "Reset to default" brings back the active riders.
+  4. `npm run build` failed locally with `supabaseUrl is required` on `/api/cron/sync-motogp` (no Supabase env vars set). Re-run the build once `.env.local` is set to confirm it passes.
 
 ### 4. Glorious 7 — improve or replace
 - Option A: automatic suggestion of the 7 riders to improve the current system.
