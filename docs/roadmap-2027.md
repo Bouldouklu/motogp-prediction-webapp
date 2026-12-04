@@ -56,6 +56,20 @@ Wishlist for the 2027 edition. Status: **not started** — recorded for later pl
   5. Only sprint or only race results exist: bet stays saved, panel shows the recalculation error.
   6. Before FP1 of the race: the API returns 400 (the player can still submit their own bet).
 
+## Before merging `2027` into `master`
+
+Nothing below is done yet. `master` stays the live 2026 app until all of it is ticked.
+
+- [ ] Create the separate 2027 Supabase project (`supabase/schema.sql`, migrations, seeds) and point Vercel Preview env vars and `.env.local` at it (#1 to do, 1-2).
+- [ ] Apply `supabase/migrations/20270101_race_riders.sql` on the 2027 project only (#3 next steps).
+- [ ] Re-run `npm run build` with `.env.local` set; it failed locally on `/api/cron/sync-motogp` with `supabaseUrl is required` (#3, step 4).
+- [ ] Test #1 automatic results fetch: `dryRun`, then compare with the first real results (#1 to do, 3-5).
+- [ ] Test #3 per-race rider list panel (#3 next steps, 3).
+- [ ] Test #5 late bet entry: the 6 checks listed under item 5.
+- [ ] Decide on #2 (AI rider selection), #4 (Glorious 7) and the UI work: build them or drop them for this release.
+- [ ] Merge `master` into `2027` first to pick up any production fixes, then re-check the above.
+- [ ] Only then, with explicit go-ahead: merge into `master`.
+
 ## UI
 
 - To be defined (UI work is also planned for 2027).
