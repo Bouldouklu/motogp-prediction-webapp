@@ -20,10 +20,15 @@ interface ResultEntry {
 export default function RaceResultsForm({
   raceId,
   raceName,
-  riders,
+  riders: initialRiders,
   existingSprintResults = [],
   existingRaceResults = [],
 }: RaceResultsFormProps) {
+  // Local copy: fetching official results can add riders (wildcards) missing from the list
+  const [riders, setRiders] = useState<Rider[]>(initialRiders)
+  const [fetching, setFetching] = useState(false)
+  const [fetchInfo, setFetchInfo] = useState<string[]>([])
+
   // Initialize with existing results or empty arrays
   const [sprintResults, setSprintResults] = useState<ResultEntry[]>(
     existingSprintResults.length > 0
@@ -57,6 +62,60 @@ export default function RaceResultsForm({
     )
     setError(null)
     setValidationErrors([])
+  }
+
+  const handleFetchOfficial = async () => {
+    if (
+      (sprintResults.some((r) => r.riderId) || raceResults.some((r) => r.riderId)) &&
+      !window.confirm('Replace the results currently in the form with the official ones?')
+    ) {
+      return
+    }
+
+    setFetching(true)
+    setError(null)
+    setSuccess(null)
+    setValidationErrors([])
+    setFetchInfo([])
+
+    try {
+      const response = await fetch('/api/admin/results/fetch-official', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raceId }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Failed to fetch official results')
+
+      const fetchedRiders = data.riders as Rider[]
+      setRiders((prev) => [
+        ...prev,
+        ...fetchedRiders.filter((fr) => !prev.some((r) => r.id === fr.id)),
+      ])
+
+      const toEntries = (rows: ResultEntry[]): ResultEntry[] => {
+        const padded = [...rows]
+        while (padded.length < 15) padded.push({ position: padded.length + 1, riderId: '' })
+        return padded
+      }
+      if (data.sprint) setSprintResults(toEntries(data.sprint))
+      if (data.race) setRaceResults(toEntries(data.race))
+
+      const info: string[] = [...(data.warnings as string[])]
+      if (data.createdRiders?.length) {
+        info.push(`Created riders (inactive): ${data.createdRiders.join(', ')}`)
+      }
+      if (data.sprint || data.race) {
+        info.unshift(
+          `Prefilled: ${[data.sprint && 'Sprint', data.race && 'Race'].filter(Boolean).join(' + ')}. Review, then submit.`
+        )
+      }
+      setFetchInfo(info)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch official results')
+    } finally {
+      setFetching(false)
+    }
   }
 
   const addMorePositions = (type: 'sprint' | 'race') => {
@@ -189,6 +248,29 @@ export default function RaceResultsForm({
 
   return (
     <div className="space-y-8">
+      {/* Official results prefill */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700 p-6">
+        <button
+          onClick={handleFetchOfficial}
+          disabled={fetching || loading}
+          className="px-4 py-2 border border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {fetching ? 'Fetching...' : 'Fetch from MotoGP'}
+        </button>
+        <span className="ml-3 text-sm text-gray-500 dark:text-gray-400">
+          Prefills the form from the official results. Nothing is saved until you submit.
+        </span>
+        {fetchInfo.length > 0 && (
+          <ul className="mt-3 list-disc list-inside space-y-1">
+            {fetchInfo.map((line, idx) => (
+              <li key={idx} className="text-sm text-gray-700 dark:text-gray-300">
+                {line}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {/* Success Message */}
       {success && (
         <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">

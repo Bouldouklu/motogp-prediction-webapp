@@ -8,6 +8,14 @@ MotoGP Betting WebApp — a Next.js 16 full-stack app for 9 friends to predict M
 
 **Current Status**: Core features fully built and deployed to Vercel. Admin panel functional. Scoring engine implemented and tested.
 
+## Branching & Deployment (IMPORTANT)
+
+- `master` = the **live production app** (Vercel). It must keep running as is. Never push to `master` or merge into it unless the user explicitly asks.
+- All 2027 work (see `docs/roadmap-2027.md`) lives on the long-lived **`2027`** branch, to be published later as a new version.
+- Do not push, open PRs, or deploy 2027 work without explicit confirmation. Local commits on `2027` are fine.
+- Pushing a non-`master` branch makes Vercel build a Preview deployment, which uses the same env vars (and so the same Supabase DB) unless Preview env vars point to a separate project. Check that before pushing anything that writes data.
+- Production fixes go on `master` (or a branch from it), then get merged into `2027` to keep it current.
+
 ## Tech Stack
 
 - **Framework**: Next.js 16 (App Router), React 19, TypeScript strict mode

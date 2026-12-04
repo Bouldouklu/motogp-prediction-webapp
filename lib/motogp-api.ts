@@ -31,7 +31,7 @@ export interface MotoGPSession {
 
 export interface MotoGPClassificationEntry {
     id: string;
-    position: number;
+    position: number | null; // null for riders without a classified finish (DNF, DNS...)
     rider: {
         id: string;
         full_name: string;

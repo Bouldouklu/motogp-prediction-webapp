@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { requireAdmin } from '@/lib/auth'
-import { validateRaceResults, type RaceResult } from '@/lib/scoring'
+import { replaceResults, deleteRaceResults, markCompletedIfComplete } from '@/lib/race-results-store'
 
 /**
  * POST /api/admin/results
@@ -72,178 +72,38 @@ export async function POST(request: NextRequest) {
     let sprintCount = 0
     let raceCount = 0
 
-    // Process sprint results if provided
     if (sprintResults && Array.isArray(sprintResults) && sprintResults.length > 0) {
-      // Validate sprint results
-      const sprintResultsFormatted: RaceResult[] = sprintResults.map((r: any) => ({
-        id: '',
-        race_id: raceId,
-        result_type: 'sprint' as const,
-        position: r.position,
-        rider_id: r.riderId,
-      }))
-
-      const sprintValidation = validateRaceResults(sprintResultsFormatted)
-      if (!sprintValidation.valid) {
-        return NextResponse.json(
-          { error: `Sprint results validation failed: ${sprintValidation.error}` },
-          { status: 400 }
-        )
+      const outcome = await replaceResults(supabase, raceId, 'sprint', sprintResults)
+      if (!outcome.ok) {
+        return NextResponse.json({ error: outcome.error }, { status: outcome.status })
       }
-
-      // Verify all riders exist
-      const riderIds = sprintResults.map((r: any) => r.riderId)
-      const { data: riders, error: ridersError } = await supabase
-        .from('riders')
-        .select('id')
-        .in('id', riderIds)
-
-      if (ridersError || !riders || riders.length !== riderIds.length) {
-        return NextResponse.json(
-          { error: 'One or more rider IDs are invalid' },
-          { status: 400 }
-        )
-      }
-
-      // Delete existing sprint results for this race
-      const { error: deleteError } = await supabase
-        .from('race_results')
-        .delete()
-        .eq('race_id', raceId)
-        .eq('result_type', 'sprint')
-
-      if (deleteError) {
-        console.error('Error deleting existing sprint results:', deleteError)
-        return NextResponse.json(
-          { error: 'Failed to delete existing sprint results' },
-          { status: 500 }
-        )
-      }
-
-      // Insert new sprint results
-      const sprintData = sprintResults.map((r: any) => ({
-        race_id: raceId,
-        result_type: 'sprint',
-        position: r.position,
-        rider_id: r.riderId,
-      }))
-
-      const { error: insertError } = await supabase.from('race_results').insert(sprintData)
-
-      if (insertError) {
-        console.error('Error inserting sprint results:', insertError)
-        return NextResponse.json({ error: 'Failed to save sprint results' }, { status: 500 })
-      }
-
-      sprintCount = sprintData.length
+      sprintCount = outcome.count
     }
 
-    // Process race results if provided
     if (raceResults && Array.isArray(raceResults) && raceResults.length > 0) {
-      // Validate race results
-      const raceResultsFormatted: RaceResult[] = raceResults.map((r: any) => ({
-        id: '',
-        race_id: raceId,
-        result_type: 'race' as const,
-        position: r.position,
-        rider_id: r.riderId,
-      }))
-
-      const raceValidation = validateRaceResults(raceResultsFormatted)
-      if (!raceValidation.valid) {
-        return NextResponse.json(
-          { error: `Race results validation failed: ${raceValidation.error}` },
-          { status: 400 }
-        )
+      const outcome = await replaceResults(supabase, raceId, 'race', raceResults)
+      if (!outcome.ok) {
+        return NextResponse.json({ error: outcome.error }, { status: outcome.status })
       }
-
-      // Verify all riders exist
-      const riderIds = raceResults.map((r: any) => r.riderId)
-      const { data: riders, error: ridersError } = await supabase
-        .from('riders')
-        .select('id')
-        .in('id', riderIds)
-
-      if (ridersError || !riders || riders.length !== riderIds.length) {
-        return NextResponse.json(
-          { error: 'One or more rider IDs are invalid' },
-          { status: 400 }
-        )
-      }
-
-      // Delete existing race results for this race
-      const { error: deleteError } = await supabase
-        .from('race_results')
-        .delete()
-        .eq('race_id', raceId)
-        .eq('result_type', 'race')
-
-      if (deleteError) {
-        console.error('Error deleting existing race results:', deleteError)
-        return NextResponse.json(
-          { error: 'Failed to delete existing race results' },
-          { status: 500 }
-        )
-      }
-
-      // Insert new race results
-      const raceData = raceResults.map((r: any) => ({
-        race_id: raceId,
-        result_type: 'race',
-        position: r.position,
-        rider_id: r.riderId,
-      }))
-
-      const { error: insertError } = await supabase.from('race_results').insert(raceData)
-
-      if (insertError) {
-        console.error('Error inserting race results:', insertError)
-        return NextResponse.json({ error: 'Failed to save race results' }, { status: 500 })
-      }
-
-      raceCount = raceData.length
+      raceCount = outcome.count
     }
 
     // Stale race results from an earlier save would otherwise still be scored
     if (raceCancelled) {
-      const { error: deleteError } = await supabase
-        .from('race_results')
-        .delete()
-        .eq('race_id', raceId)
-        .eq('result_type', 'race')
-
-      if (deleteError) {
-        console.error('Error deleting race results for cancelled Grand Prix:', deleteError)
-        return NextResponse.json(
-          { error: 'Failed to delete existing race results' },
-          { status: 500 }
-        )
+      const outcome = await deleteRaceResults(supabase, raceId)
+      if (!outcome.ok) {
+        return NextResponse.json({ error: outcome.error }, { status: outcome.status })
       }
     }
 
     // Update race status to completed if both sprint and race results now exist in DB
     // (or sprint only when the Grand Prix is cancelled)
-    const { data: allResults } = await supabase
-      .from('race_results')
-      .select('result_type')
-      .eq('race_id', raceId)
-
-    const hasSprint = allResults?.some((r) => r.result_type === 'sprint')
-    const hasRace = allResults?.some((r) => r.result_type === 'race')
-
-    let statusUpdateFailed = false
-    if (hasSprint && (hasRace || raceCancelled)) {
-      const serviceClient = createServiceClient()
-      const { error: updateError } = await serviceClient
-        .from('races')
-        .update({ status: 'completed' })
-        .eq('id', raceId)
-
-      if (updateError) {
-        console.error('Error updating race status to completed:', updateError)
-        statusUpdateFailed = true
-      }
-    }
+    const { failed: statusUpdateFailed } = await markCompletedIfComplete(
+      supabase,
+      createServiceClient(),
+      raceId,
+      raceCancelled
+    )
 
     return NextResponse.json({
       success: true,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SyncService } from '@/lib/sync-service';
 import { MotoGPAPI } from '@/lib/motogp-api';
+import { syncOfficialResults } from '@/lib/results-sync';
 
 export async function GET(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
     }
 
     const searchParams = request.nextUrl.searchParams;
-    // action: 'all' | 'riders' | 'races' | 'session-times'
+    // action: 'all' | 'riders' | 'races' | 'session-times' | 'results'
     const action = searchParams.get('action') || 'all';
     const yearParam = searchParams.get('year');
 
@@ -40,6 +41,15 @@ export async function GET(request: NextRequest) {
         // Sync exact FP1 times from sessions API (runs after races so rows exist)
         if (action === 'all' || action === 'races' || action === 'session-times') {
             results.sessionTimes = await SyncService.syncSessionTimes(year);
+        }
+
+        // Fill missing sprint/race results from the official API and score completed races.
+        // ?dryRun=true writes nothing; with ?includeCompleted=true it compares against stored results.
+        if (action === 'all' || action === 'results') {
+            results.raceResults = await syncOfficialResults(year, {
+                dryRun: searchParams.get('dryRun') === 'true',
+                includeCompleted: searchParams.get('includeCompleted') === 'true',
+            });
         }
 
         return NextResponse.json({ success: true, year, results });
