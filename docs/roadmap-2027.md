@@ -8,6 +8,13 @@ Wishlist for the 2027 edition. Status: **not started** — recorded for later pl
 - Fetch and fill race (and sprint) results automatically after each race.
 - Today: results are entered by hand via `/api/admin/results`.
 - Open points: reliable data source (MotoGP API vs. alternative), trigger (cron after race end), admin review/override before scores are calculated.
+- **Status: implemented on the `2027` branch, not yet tested.** Admin "Fetch from MotoGP" prefill button + cron `action=results` (never overwrites, scores once sprint and race both exist; `?dryRun=true` writes nothing).
+- **To do before it goes live** (once the 2026 data is no longer needed):
+  1. Create a separate Supabase project for 2027 (`supabase/schema.sql`, migrations, seeds — see `CLAUDE.md`).
+  2. Put its keys in Vercel env vars scoped to Preview, and in `.env.local` for local testing.
+  3. Run `/api/cron/sync-motogp?action=results&dryRun=true` against the 2027 data and compare with the first real results of the season.
+  4. Check the rider auto-creation (wildcards/replacements are created inactive) with a real write test on the separate project.
+  5. Cancelled Grand Prix (sprint only) is not detected automatically: still flagged by hand in the admin form.
 
 ### 2. Automatic rider selection per race (AI)
 - Fetch and select the riders per race automatically, using an LLM embedded in the code.
