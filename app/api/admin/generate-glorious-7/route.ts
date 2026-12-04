@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth'
+import { getRaceRiders } from '@/lib/race-riders'
 
 const MANUFACTURERS = ['Ducati', 'Honda', 'Yamaha', 'KTM', 'Aprilia', 'Suzuki']
 
@@ -64,14 +65,8 @@ export async function POST(request: NextRequest) {
 
         const supabase = await createClient()
 
-        const { data: riders, error: ridersError } = await supabase
-            .from('riders')
-            .select('id, name, number, team')
-            .eq('active', true)
-
-        if (ridersError || !riders) {
-            return NextResponse.json({ error: 'Failed to fetch riders' }, { status: 500 })
-        }
+        const { riders: raceRiders } = await getRaceRiders(supabase, raceId)
+        const riders = raceRiders.map(({ id, name, number, team }) => ({ id, name, number, team }))
 
         const { data: results, error: resultsError } = await supabase
             .from('race_results')

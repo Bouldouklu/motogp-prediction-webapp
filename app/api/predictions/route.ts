@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { isLateSubmission } from '@/lib/scoring'
+import { validatePredictionRiders } from '@/lib/race-riders'
 
 export async function POST(request: NextRequest) {
   try {
@@ -64,6 +65,14 @@ export async function POST(request: NextRequest) {
         { error: 'Prediction window has closed' },
         { status: 400 }
       )
+    }
+
+    const riderError = await validatePredictionRiders(supabase, raceId, {
+      topIds: [sprint1stId, sprint2ndId, sprint3rdId, race1stId, race2ndId, race3rdId],
+      gloriousIds: [glorious1stId, glorious2ndId, glorious3rdId],
+    })
+    if (riderError) {
+      return NextResponse.json({ error: riderError }, { status: 400 })
     }
 
     const late = isLateSubmission(now, fp1Start)
@@ -170,6 +179,14 @@ export async function PUT(request: NextRequest) {
         { error: 'Prediction window has closed' },
         { status: 400 }
       )
+    }
+
+    const riderError = await validatePredictionRiders(supabase, raceId, {
+      topIds: [sprint1stId, sprint2ndId, sprint3rdId, race1stId, race2ndId, race3rdId],
+      gloriousIds: [glorious1stId, glorious2ndId, glorious3rdId],
+    })
+    if (riderError) {
+      return NextResponse.json({ error: riderError }, { status: 400 })
     }
 
     const late = isLateSubmission(now, fp1Start)

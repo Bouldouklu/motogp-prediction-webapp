@@ -30,6 +30,13 @@ export default async function AdminDashboard() {
 
   const raceIdsWithResults = [...new Set((racesWithResults || []).map((r: { race_id: string }) => r.race_id))]
 
+  // Rider count per race for custom lists (races without a list use all active riders)
+  const { data: raceRiderRows } = await supabase.from('race_riders').select('race_id')
+  const raceRiderCounts: Record<string, number> = {}
+  for (const row of (raceRiderRows || []) as { race_id: string }[]) {
+    raceRiderCounts[row.race_id] = (raceRiderCounts[row.race_id] || 0) + 1
+  }
+
   // Fetch all riders for championship results
   const { data: riders } = await supabase
     .from('riders')
@@ -103,6 +110,9 @@ export default async function AdminDashboard() {
                     ) : (
                       <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">No results</span>
                     )}
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
+                      {raceRiderCounts[race.id] ? `${raceRiderCounts[race.id]} riders` : 'Default riders'}
+                    </span>
                   </div>
                 </Link>
               )

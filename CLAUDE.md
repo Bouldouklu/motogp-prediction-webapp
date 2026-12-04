@@ -82,6 +82,8 @@ The core business logic. Key functions:
 | `/api/admin/results` | POST | Save race/sprint results (admin) |
 | `/api/admin/championship-results` | POST | Save championship results (admin) |
 | `/api/admin/generate-glorious-7` | POST | Set Glorious 7 riders for a race |
+| `/api/admin/races/[raceId]/riders` | GET/PUT | Per-race rider list (empty PUT resets to active riders) |
+| `/api/admin/riders` | POST | Create a wildcard/replacement rider (inactive) |
 | `/api/admin/races/[raceId]/status` | PATCH | Update race status (upcoming/in_progress/completed) |
 | `/api/cron/sync-motogp` | GET | Sync riders/races from MotoGP API |
 
@@ -89,7 +91,7 @@ The core business logic. Key functions:
 
 Core tables: `players`, `riders`, `races`, `race_predictions`, `race_results`, `player_scores`, `championship_predictions`, `championship_results`, `penalties`.
 
-Migration tables (applied separately): `race_glorious_riders` (from `supabase/migrations/update-glorious-7.sql`).
+Migration tables (applied separately): `race_glorious_riders` (from `supabase/migrations/update-glorious-7.sql`), `race_riders` (per-race rider list, `supabase/migrations/20270101_race_riders.sql`; a race with no rows uses all active riders — see `lib/race-riders.ts`).
 
 The `player_scores.total_points` is a `GENERATED ALWAYS AS` computed column — never write to it directly.
 
@@ -127,7 +129,8 @@ Run in order in Supabase SQL Editor:
 2. `supabase/migrations/update-glorious-7.sql` — `race_glorious_riders` table + alters `race_predictions`
 3. `supabase/migrations/fix-race-results-rls.sql` — RLS fix
 4. `supabase/migrations/fix-leaderboard-security-definer.sql` — leaderboard view fix
-5. `supabase/seed-riders.sql`, `supabase/seed-races.sql`, `supabase/seed-players.sql` — seed data
+5. `supabase/migrations/20270101_race_riders.sql` — `race_riders` table (2027)
+6. `supabase/seed-riders.sql`, `supabase/seed-races.sql`, `supabase/seed-players.sql` — seed data
 
 ## Reference Files
 

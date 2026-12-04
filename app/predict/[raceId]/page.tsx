@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import PredictionForm from '@/components/PredictionForm'
+import { getRaceRiders } from '@/lib/race-riders'
 import Link from 'next/link'
 
 export default async function PredictPage({
@@ -38,14 +39,8 @@ export default async function PredictPage({
     )
   }
 
-  // Fetch active riders
-  const { data: riders } = await supabase
-    .from('riders')
-    .select('*')
-    .eq('active', true)
-    .select('*')
-    .eq('active', true)
-    .order('number', { ascending: true })
+  // Riders for this race (admin list, or all active riders by default)
+  const { riders } = await getRaceRiders(supabase, raceId)
 
   // Fetch Glorious 7 riders
   const { data: gloriousData } = await supabase

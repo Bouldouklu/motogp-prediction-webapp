@@ -24,6 +24,8 @@ Wishlist for the 2027 edition. Status: **not started** — recorded for later pl
 ### 3. Fallback: manual rider management (admin)
 - Only if #2 turns out not to be feasible.
 - Clean, easy admin UI to add/remove riders per race.
+- **Status: implemented on the `2027` branch, not yet tested.** Built as the base layer for #2 (the AI can later prefill the same list). Per-race list in `race_riders`; no list = all active riders (2026 behaviour). Admin panel on `/admin/results/[raceId]`, API `/api/admin/races/[raceId]/riders` and `/api/admin/riders` (creates inactive wildcards). Drives the prediction form, results form and Glorious 7 pool; the predictions API now rejects riders outside the race.
+- **To do before it goes live:** apply `supabase/migrations/20270101_race_riders.sql` on the 2027 Supabase project, then test the panel (custom list, new wildcard, G7 guard, reset).
 
 ### 4. Glorious 7 — improve or replace
 - Option A: automatic suggestion of the 7 riders to improve the current system.

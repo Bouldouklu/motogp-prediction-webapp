@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import RaceResultsForm from '@/components/RaceResultsForm'
 import GloriousRidersPanel from '@/components/GloriousRidersPanel'
+import RaceRidersPanel from '@/components/admin/RaceRidersPanel'
+import { getRaceRiders } from '@/lib/race-riders'
 
 export default async function RaceResultsEntryPage({
   params,
@@ -23,14 +25,17 @@ export default async function RaceResultsEntryPage({
     notFound()
   }
 
-  // Fetch all active riders
-  const { data: riders, error: ridersError } = await supabase
+  // Riders for this race (admin list, or all active riders by default)
+  const { riders, isCustom } = await getRaceRiders(supabase, raceId)
+
+  // Every rider (active or not), for the race rider list editor
+  const { data: allRidersData } = await supabase
     .from('riders')
     .select('*')
-    .eq('active', true)
     .order('number', { ascending: true })
+  const allRiders = allRidersData || []
 
-  if (ridersError || !riders) {
+  if (riders.length === 0) {
     return (
       <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
         <p className="text-red-800 dark:text-red-200">Failed to load riders</p>
@@ -112,6 +117,17 @@ export default async function RaceResultsEntryPage({
           </div>
         )}
       </div>
+
+      {/* Rider list for this race — drives predictions, results and Glorious 7 */}
+      {race.status !== 'completed' && (
+        <RaceRidersPanel
+          raceId={raceId}
+          allRiders={allRiders}
+          initialRiderIds={isCustom ? riders.map((r) => r.id) : []}
+          defaultRiderIds={allRiders.filter((r) => r.active).map((r) => r.id)}
+          isCustom={isCustom}
+        />
+      )}
 
       {/* Glorious 7 — only for upcoming/in-progress races */}
       {race.status !== 'completed' && (
