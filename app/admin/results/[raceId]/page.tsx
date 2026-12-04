@@ -4,6 +4,7 @@ import Link from 'next/link'
 import RaceResultsForm from '@/components/RaceResultsForm'
 import GloriousRidersPanel from '@/components/GloriousRidersPanel'
 import RaceRidersPanel from '@/components/admin/RaceRidersPanel'
+import LateBetPanel from '@/components/admin/LateBetPanel'
 import { getRaceRiders } from '@/lib/race-riders'
 
 export default async function RaceResultsEntryPage({
@@ -60,6 +61,19 @@ export default async function RaceResultsEntryPage({
     .order('display_order', { ascending: true })
 
   const gloriousRiders = (gloriousRows || []).map((row: any) => row.riders)
+
+  // Players (not admin) and who already has a bet for this race, for the late bet panel
+  const { data: playersData } = await supabase
+    .from('players')
+    .select('id, name')
+    .order('name', { ascending: true })
+  const players = (playersData || []).filter((p) => p.name.toLowerCase() !== 'admin')
+
+  const { data: betRows } = await supabase
+    .from('race_predictions')
+    .select('player_id')
+    .eq('race_id', raceId)
+  const existingBetPlayerIds = (betRows || []).map((b) => b.player_id as string)
 
   return (
     <div className="space-y-6">
@@ -128,6 +142,15 @@ export default async function RaceResultsEntryPage({
           isCustom={isCustom}
         />
       )}
+
+      {/* Late bet sent by message — any race status */}
+      <LateBetPanel
+        raceId={raceId}
+        riders={riders}
+        gloriousRiders={gloriousRiders}
+        players={players}
+        existingBetPlayerIds={existingBetPlayerIds}
+      />
 
       {/* Glorious 7 — only for upcoming/in-progress races */}
       {race.status !== 'completed' && (

@@ -46,6 +46,14 @@ Wishlist for the 2027 edition. Status: **not started** — recorded for later pl
 - Clean, easy admin page to manually manage late bets and their respective penalties.
 - Current penalty scale (`calculatePenalty`): 25 / 25 / 50 / 75 pts.
 - Open points: add/edit/remove a late bet per player and race, automatic recomputation of the offense count and scores.
+- **Scope narrowed:** only bets a player sent late by message (no penalty waivers, no un-flagging, no overview grid). Design: `docs/superpowers/specs/2026-12-04-late-bets-admin-design.md`.
+- **Status: implemented on the `2027` branch, not yet tested.** "Add late bet" panel on `/admin/results/[raceId]`, API `/api/admin/races/[raceId]/late-bet`. Saved as late; re-scores that race and later ones with results.
+- **Test on the separate 2027 project (never the 2026 database):**
+  1. Race with no results: add a bet, no recalculation, no error; the row has `is_late = true`.
+  2. Player already has a bet: needs the "Replace existing bet" tick (API returns 409 without `replace`).
+  3. Rider outside the race list or Glorious pick outside the Glorious 7: 400, nothing written; `admin` player rejected.
+  4. Race with results: scores and `penalties` update for this and later rounds only; earlier rounds untouched.
+  5. Only sprint or only race results exist: bet stays saved, panel shows the recalculation error.
 
 ## UI
 

@@ -83,6 +83,7 @@ The core business logic. Key functions:
 | `/api/admin/championship-results` | POST | Save championship results (admin) |
 | `/api/admin/generate-glorious-7` | POST | Set Glorious 7 riders for a race |
 | `/api/admin/races/[raceId]/riders` | GET/PUT | Per-race rider list (empty PUT resets to active riders) |
+| `/api/admin/races/[raceId]/late-bet` | POST | Enter a late bet on a player's behalf (admin; saved `is_late`, re-scores this and later races) |
 | `/api/admin/riders` | POST | Create a wildcard/replacement rider (inactive) |
 | `/api/admin/races/[raceId]/status` | PATCH | Update race status (upcoming/in_progress/completed) |
 | `/api/cron/sync-motogp` | GET | Sync riders/races from MotoGP API |
